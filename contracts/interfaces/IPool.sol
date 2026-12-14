@@ -248,7 +248,9 @@ interface IPool {
   function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode) external;
 
   /**
-   * @notice Supply with transfer approval of asset to be supplied done via permit function
+   * @notice Supply and provide a permit transfer approval of the asset to be supplied. The permit's validity
+   * does not block the supply action if a sufficient transfer approval amount already exists. This way the
+   * supplyWithPermit call cannot be griefed by frontrunning the permit.
    * see: https://eips.ethereum.org/EIPS/eip-2612 and https://eips.ethereum.org/EIPS/eip-713
    * @param asset The address of the underlying asset to supply
    * @param amount The amount to be supplied
@@ -329,7 +331,9 @@ interface IPool {
   ) external returns (uint256);
 
   /**
-   * @notice Repay with transfer approval of asset to be repaid done via permit function
+   * @notice Repay and provide a permit transfer approval of the asset to be repaid. The permit's validity
+   * does not block the repay action if a sufficient transfer approval amount already exists. This way the
+   * repayWithPermit call cannot be griefed by frontrunning the permit.
    * see: https://eips.ethereum.org/EIPS/eip-2612 and https://eips.ethereum.org/EIPS/eip-713
    * @param asset The address of the borrowed underlying asset previously borrowed
    * @param amount The amount to repay
