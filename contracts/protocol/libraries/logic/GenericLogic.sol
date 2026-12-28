@@ -113,16 +113,23 @@ library GenericLogic {
         vars.assetUnit = 10 ** vars.decimals;
       }
 
+      // Price used for debt valuation: the eMode price source applies only when the
+      // reserve is in the user's eMode category. Uncategorised collateral is priced
+      // separately below.
       vars.assetPrice = vars.eModeAssetPrice != 0 &&
         params.userEModeCategory == vars.eModeAssetCategory
         ? vars.eModeAssetPrice
         : IPriceOracleGetter(params.oracle).getAssetPrice(vars.currentReserveAddress);
 
       if (vars.liquidationThreshold != 0 && params.userConfig.isUsingAsCollateral(vars.i)) {
+        // Collateral without an eMode category is valued with the active eMode price source.
+        uint256 collateralPrice = vars.eModeAssetPrice != 0 && vars.eModeAssetCategory == 0
+          ? vars.eModeAssetPrice
+          : vars.assetPrice;
         vars.userBalanceInBaseCurrency = _getUserBalanceInBaseCurrency(
           params.user,
           currentReserve,
-          vars.assetPrice,
+          collateralPrice,
           vars.assetUnit
         );
 
