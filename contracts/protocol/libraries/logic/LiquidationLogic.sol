@@ -143,7 +143,12 @@ library LiquidationLogic {
       vars.collateralPriceSource,
       vars.debtPriceSource,
       vars.liquidationBonus
-    ) = _getConfigurationData(eModeCategories, collateralReserve, params);
+    ) = _getConfigurationData(
+      eModeCategories,
+      collateralReserve,
+      params,
+      debtReserve.configuration.getEModeCategory()
+    );
 
     vars.userCollateralBalance = vars.collateralAToken.balanceOf(params.user);
 
@@ -395,7 +400,8 @@ library LiquidationLogic {
   function _getConfigurationData(
     mapping(uint8 => DataTypes.EModeCategory) storage eModeCategories,
     DataTypes.ReserveData storage collateralReserve,
-    DataTypes.ExecuteLiquidationCallParams memory params
+    DataTypes.ExecuteLiquidationCallParams memory params,
+    uint256 debtAssetEModeCategory
   ) internal view returns (IAToken, address, address, uint256) {
     IAToken collateralAToken = IAToken(collateralReserve.aTokenAddress);
     uint256 liquidationBonus = collateralReserve.configuration.getLiquidationBonus();
@@ -405,6 +411,8 @@ library LiquidationLogic {
 
     if (params.userEModeCategory != 0) {
       address eModePriceSource = eModeCategories[params.userEModeCategory].priceSource;
+      bool eModePriceAvailable = eModePriceSource != address(0) &&
+        IPriceOracleGetter(params.priceOracle).getAssetPrice(eModePriceSource) != 0;
 
       if (
         EModeLogic.isInEModeCategory(
@@ -414,13 +422,21 @@ library LiquidationLogic {
       ) {
         liquidationBonus = eModeCategories[params.userEModeCategory].liquidationBonus;
 
-        if (eModePriceSource != address(0)) {
+        if (eModePriceAvailable) {
           collateralPriceSource = eModePriceSource;
         }
+      } else if (
+        collateralReserve.configuration.getEModeCategory() == 0 && eModePriceAvailable
+      ) {
+        // Uncategorised collateral keeps its configured liquidation bonus but uses the
+        // active eMode price source, matching GenericLogic's account valuation.
+        collateralPriceSource = eModePriceSource;
       }
 
-      // when in eMode, debt will always be in the same eMode category, can skip matching category check
-      if (eModePriceSource != address(0)) {
+      // A debt reserve is priced with the eMode price source only while it is still in the
+      // user's eMode category (a reserve can be reassigned to category 0 while the user
+      // stays in eMode) and the eMode price is available, matching GenericLogic.
+      if (eModePriceAvailable && debtAssetEModeCategory == params.userEModeCategory) {
         debtPriceSource = eModePriceSource;
       }
     }
